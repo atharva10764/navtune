@@ -1,0 +1,62 @@
+{
+  "baseline": {
+    "runs": [
+      {
+        "mean_time": 19.1,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.093
+      },
+      {
+        "mean_time": 17.325,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.256
+      },
+      {
+        "mean_time": 17.25,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.245
+      }
+    ],
+    "mean_time_sec": 17.892,
+    "std_time_sec": 1.047,
+    "min_time_sec": 17.25,
+    "max_time_sec": 19.1,
+    "all_successful": true,
+    "total_recoveries": 0,
+    "max_position_error_m": 0.256
+  },
+  "navtune": {
+    "runs": [
+      {
+        "mean_time": 19.35,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.05
+      },
+      {
+        "mean_time": 16.575,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.258
+      },
+      {
+        "mean_time": 18.375,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.26
+      }
+    ],
+    "mean_time_sec": 18.1,
+    "std_time_sec": 1.408,
+    "min_time_sec": 16.575,
+    "max_time_sec": 19.35,
+    "all_successful": true,
+    "total_recoveries": 0,
+    "max_position_error_m": 0.26
+  },
+  "time_improvement_percent": -1.16,
+  "constraints_pass": false
+}

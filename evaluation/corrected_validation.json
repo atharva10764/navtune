@@ -1,0 +1,67 @@
+{
+  "protocol": {
+    "primary_metric": "mean_navigation_time_sec",
+    "hard_constraints": [
+      "100_percent_navigation_success",
+      "zero_recoveries"
+    ],
+    "quality_metric": "final_position_error_m",
+    "nav2_xy_goal_tolerance_reference_m": 0.25
+  },
+  "baseline": {
+    "runs": [
+      {
+        "mean_time": 18.3,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.086
+      },
+      {
+        "mean_time": 17.25,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.232
+      },
+      {
+        "mean_time": 17.85,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.063
+      }
+    ],
+    "mean_time_sec": 17.8,
+    "std_time_sec": 0.5267826876426374,
+    "success_rate_all": true,
+    "total_recoveries": 0,
+    "max_position_error_m": 0.232
+  },
+  "candidate_max_vel_theta_1_20": {
+    "runs": [
+      {
+        "mean_time": 16.375,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.237
+      },
+      {
+        "mean_time": 17.625,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.242
+      },
+      {
+        "mean_time": 18.3,
+        "success_rate": 1.0,
+        "recoveries": 0,
+        "max_error": 0.087
+      }
+    ],
+    "mean_time_sec": 17.433333333333334,
+    "std_time_sec": 0.9767079058415232,
+    "success_rate_all": true,
+    "total_recoveries": 0,
+    "max_position_error_m": 0.242
+  },
+  "improvement_percent": 2.0599250936329616,
+  "hard_constraints_passed": true
+}

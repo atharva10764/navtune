@@ -1,0 +1,19 @@
+{
+  "experiment": 4,
+  "source_agent_trajectory": "/home/atharva10764/navtune_ws/src/navtune/trajectories/tuning_agent_proposal_004.json",
+  "parameter": "max_vel_theta",
+  "requested_value": 1.15,
+  "bounds": {
+    "min": 0.6,
+    "max": 1.5
+  },
+  "tool_results": [
+    {
+      "command": "ros2 param set /controller_server FollowPath.max_vel_theta 1.15",
+      "returncode": 0,
+      "stdout": "Set parameter successful",
+      "stderr": ""
+    }
+  ],
+  "success": true
+}

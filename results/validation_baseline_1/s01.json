@@ -1,0 +1,17 @@
+{
+  "scenario": "S01",
+  "name": "basic_point_to_point",
+  "status": "SUCCESS",
+  "navigation_time_sec": 17.7,
+  "path_length_m": 1.937,
+  "recoveries": 0,
+  "final_position_error_m": 0.047,
+  "start": {
+    "x": -1.7719966969271363,
+    "y": 0.7992457852084897
+  },
+  "goal": {
+    "x": -1.66058349609375,
+    "y": -1.0711586475372314
+  }
+}

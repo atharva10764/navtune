@@ -24,7 +24,11 @@ setup(
     },
     entry_points={
         'console_scripts': [
-		'benchmark_runner = navtune.benchmark.runner:main'
+		'benchmark_runner = navtune.benchmark.runner:main',
+		'verifier = navtune.tools.verifier:main',
+		'tuning_agent = navtune.agents.tuning_agent:main',
+		 'apply_proposal = navtune.tools.apply_proposal:main',
+		'verifier_agent = navtune.agents.verifier_agent:main',		
         ],
     },
 )

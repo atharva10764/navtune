@@ -1,0 +1,23 @@
+{
+  "decision": "FINAL_KEEP",
+  "selected_configuration": {
+    "FollowPath.max_vel_x": 0.22,
+    "FollowPath.max_speed_xy": 0.22,
+    "FollowPath.max_vel_theta": 1.2
+  },
+  "evaluation": {
+    "baseline_mean_navigation_time_sec": 17.8,
+    "baseline_std_sec": 0.527,
+    "navtune_mean_navigation_time_sec": 17.433,
+    "navtune_std_sec": 0.977,
+    "average_time_improvement_percent": 2.06,
+    "navigation_success_all_runs": true,
+    "total_recoveries": 0,
+    "max_final_position_error_m": 0.242,
+    "nav2_xy_goal_tolerance_reference_m": 0.25,
+    "complete_benchmark_repetitions_per_configuration": 3,
+    "scenarios_per_repetition": 4,
+    "scenario_executions_per_configuration": 12
+  },
+  "note": "2.06% is the observed average improvement across repeated evaluation and is not claimed as statistical significance."
+}

@@ -1,0 +1,17 @@
+{
+  "scenario": "S04",
+  "name": "cross_map_route",
+  "status": "SUCCESS",
+  "navigation_time_sec": 25.4,
+  "path_length_m": 4.412,
+  "recoveries": 0,
+  "final_position_error_m": 0.086,
+  "start": {
+    "x": 0.027125725522637367,
+    "y": 1.887037992477417
+  },
+  "goal": {
+    "x": 2.0526537895202637,
+    "y": -1.2370178699493408
+  }
+}

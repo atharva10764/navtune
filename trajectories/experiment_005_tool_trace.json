@@ -1,0 +1,25 @@
+{
+  "experiment": 5,
+  "source_agent_trajectory": "/home/atharva10764/navtune_ws/src/navtune/trajectories/tuning_agent_proposal_005.json",
+  "parameter": "linear_speed_cap",
+  "requested_value": 0.24,
+  "bounds": {
+    "min": 0.15,
+    "max": 0.4
+  },
+  "tool_results": [
+    {
+      "command": "ros2 param set /controller_server FollowPath.max_vel_x 0.24",
+      "returncode": 0,
+      "stdout": "Set parameter successful",
+      "stderr": ""
+    },
+    {
+      "command": "ros2 param set /controller_server FollowPath.max_speed_xy 0.24",
+      "returncode": 0,
+      "stdout": "Set parameter successful",
+      "stderr": ""
+    }
+  ],
+  "success": true
+}

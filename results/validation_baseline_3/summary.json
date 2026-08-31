@@ -1,0 +1,82 @@
+{
+  "benchmark": "navtune_validation_baseline_3",
+  "results": [
+    {
+      "scenario": "S01",
+      "name": "basic_point_to_point",
+      "status": "SUCCESS",
+      "navigation_time_sec": 15.2,
+      "path_length_m": 1.952,
+      "recoveries": 0,
+      "final_position_error_m": 0.046,
+      "start": {
+        "x": -1.7719966969271363,
+        "y": 0.7992457852084897
+      },
+      "goal": {
+        "x": -1.66058349609375,
+        "y": -1.0711586475372314
+      }
+    },
+    {
+      "scenario": "S02",
+      "name": "reverse_navigation",
+      "status": "SUCCESS",
+      "navigation_time_sec": 16.8,
+      "path_length_m": 1.878,
+      "recoveries": 0,
+      "final_position_error_m": 0.034,
+      "start": {
+        "x": -1.66058349609375,
+        "y": -1.0711586475372314
+      },
+      "goal": {
+        "x": -1.7719966969271363,
+        "y": 0.7992457852084897
+      }
+    },
+    {
+      "scenario": "S03",
+      "name": "long_turning_route",
+      "status": "SUCCESS",
+      "navigation_time_sec": 11.3,
+      "path_length_m": 2.134,
+      "recoveries": 0,
+      "final_position_error_m": 0.245,
+      "start": {
+        "x": -1.7719966969271363,
+        "y": 0.7992457852084897
+      },
+      "goal": {
+        "x": 0.027125725522637367,
+        "y": 1.887037992477417
+      }
+    },
+    {
+      "scenario": "S04",
+      "name": "cross_map_route",
+      "status": "SUCCESS",
+      "navigation_time_sec": 25.7,
+      "path_length_m": 4.385,
+      "recoveries": 0,
+      "final_position_error_m": 0.096,
+      "start": {
+        "x": 0.027125725522637367,
+        "y": 1.887037992477417
+      },
+      "goal": {
+        "x": 2.0526537895202637,
+        "y": -1.2370178699493408
+      }
+    }
+  ],
+  "summary": {
+    "total_scenarios": 4,
+    "valid_scenarios": 4,
+    "successful_scenarios": 4,
+    "success_rate": 1.0,
+    "mean_navigation_time_sec": 17.25,
+    "mean_path_length_m": 2.587,
+    "total_recoveries": 0
+  }
+}

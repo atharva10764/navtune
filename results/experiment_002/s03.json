@@ -1,0 +1,17 @@
+{
+  "scenario": "S03",
+  "name": "long_turning_route",
+  "status": "SUCCESS",
+  "navigation_time_sec": 11.8,
+  "path_length_m": 2.174,
+  "recoveries": 0,
+  "final_position_error_m": 0.153,
+  "start": {
+    "x": -1.7719966969271363,
+    "y": 0.7992457852084897
+  },
+  "goal": {
+    "x": 0.027125725522637367,
+    "y": 1.887037992477417
+  }
+}
