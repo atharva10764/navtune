@@ -1,5 +1,7 @@
 # NavTune Reproduction Guide
 
+This guide reproduces the ROS 2 / Gazebo benchmark and the recorded NavTune evaluation workflow.
+
 ## Requirements
 
 Tested with:
@@ -11,11 +13,25 @@ Tested with:
 - Nav2
 - Python 3.10
 
-## Environment
+The agent components also require:
+
+- `curl`
+- a Groq API key available as `GROQ_API_KEY`
+
+## Build
+
+From the workspace root:
 
 ```bash
+cd $HOME/navtune_ws
 source /opt/ros/humble/setup.bash
-source ~/navtune_ws/install/setup.bash
+colcon build --packages-select navtune
+source install/setup.bash
+```
+
+Set the TurtleBot3 model:
+
+```bash
 export TURTLEBOT3_MODEL=burger
 ```
 
@@ -25,38 +41,39 @@ For agent execution:
 export GROQ_API_KEY=<your-key>
 ```
 
-Do not commit the API key.
+Do not commit API keys or other credentials.
 
-## Build
-
-```bash
-cd ~/navtune_ws
-colcon build --packages-select navtune
-source /opt/ros/humble/setup.bash
-source install/setup.bash
-```
+---
 
 ## Start Gazebo
 
+Terminal 1:
+
 ```bash
+source /opt/ros/humble/setup.bash
+source $HOME/navtune_ws/install/setup.bash
 export TURTLEBOT3_MODEL=burger
 
-ros2 launch turtlebot3_gazebo \
-turtlebot3_world.launch.py
+ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
 ```
+
+---
 
 ## Start Nav2
 
+Terminal 2:
+
 ```bash
+source /opt/ros/humble/setup.bash
+source $HOME/navtune_ws/install/setup.bash
 export TURTLEBOT3_MODEL=burger
 
-ros2 launch turtlebot3_navigation2 navigation2.launch.py \
-use_sim_time:=True \
-map:=/opt/ros/humble/share/turtlebot3_navigation2/map/map.yaml \
-params_file:=~/navtune_ws/src/navtune/config/baseline_nav2.yaml
+ros2 launch turtlebot3_navigation2 navigation2.launch.py use_sim_time:=True map:=/opt/ros/humble/share/turtlebot3_navigation2/map/map.yaml params_file:=$HOME/navtune_ws/src/navtune/config/baseline_nav2.yaml
 ```
 
-Verify:
+Using `$HOME` rather than `~` in the `params_file` launch argument avoids passing a literal tilde to the ROS launch system.
+
+Verify the main Nav2 lifecycle nodes:
 
 ```bash
 ros2 lifecycle get /controller_server
@@ -66,7 +83,13 @@ ros2 lifecycle get /bt_navigator
 
 All should report `active`.
 
-## Baseline Configuration
+Set the initial pose in RViz if required by the local Nav2 setup.
+
+---
+
+## Run the Baseline Benchmark
+
+Set the baseline controller values:
 
 ```bash
 ros2 param set /controller_server FollowPath.max_vel_x 0.22
@@ -74,52 +97,109 @@ ros2 param set /controller_server FollowPath.max_speed_xy 0.22
 ros2 param set /controller_server FollowPath.max_vel_theta 1.0
 ```
 
-Run:
+Run the four-scenario benchmark:
 
 ```bash
-NAVTUNE_RUN_LABEL=my_baseline \
-ros2 run navtune benchmark_runner \
---ros-args -p use_sim_time:=true
+cd $HOME/navtune_ws
+
+NAVTUNE_RUN_LABEL=my_baseline ros2 run navtune benchmark_runner --ros-args -p use_sim_time:=true
 ```
 
-## Tuning Agent
+Results are written to:
+
+```text
+$HOME/navtune_ws/src/navtune/results/my_baseline/
+```
+
+The summary includes:
+
+- scenario status
+- navigation time
+- path length
+- recoveries
+- final position error
+- aggregate success rate
+- aggregate mean navigation time
+
+---
+
+## Run the Tuning Agent
 
 ```bash
+cd $HOME/navtune_ws
 ros2 run navtune tuning_agent
 ```
 
-The agent creates a structured proposal under:
+The agent reads the stored baseline, optimization bounds, experiment history, and Verification Agent feedback.
+
+It produces a structured proposal containing:
+
+- hypothesis
+- selected optimization dimension
+- current value
+- proposed value
+- expected effect
+- evidence used
+
+The proposal is stored under:
 
 ```text
-trajectories/
+$HOME/navtune_ws/src/navtune/trajectories/
 ```
 
-## Controlled ROS Tool
+---
+
+## Apply a Recorded Proposal
+
+NavTune does not give the model unrestricted ROS access.
+
+The controlled parameter tool validates the requested value against the configured search bounds before applying the associated ROS parameter update:
 
 ```bash
 ros2 run navtune apply_proposal
 ```
 
-The tool validates the proposal against the predefined parameter bounds before changing Nav2.
+The exact ROS calls and their results are stored in a tool trace under:
 
-## Deterministic Verifier
-
-```bash
-ros2 run navtune verifier \
-~/navtune_ws/src/navtune/results/<experiment>/summary.json
+```text
+trajectories/
 ```
 
-## Verification Agent
+---
 
-Example:
+## Deterministic Verification
+
+For a recorded experiment:
+
+```bash
+ros2 run navtune verifier $HOME/navtune_ws/src/navtune/results/<experiment>/summary.json
+```
+
+The deterministic verifier compares the candidate with the frozen baseline and owns the numerical acceptance decision for that experiment.
+
+---
+
+## Verification / Critic Agent
+
+Example for Experiment 005:
 
 ```bash
 ros2 run navtune verifier_agent 5
 ```
 
-The deterministic evaluator owns the authoritative decision. The LLM interprets the measured evidence but cannot override it.
+The Verification Agent receives:
 
-## Final NavTune Configuration
+- the measured experiment result,
+- the recorded ROS tool trace,
+- the deterministic verification result.
+
+It interprets the evidence and recommends a direction for future tuning, but it does not override deterministic measurements.
+
+---
+
+## Final Tested Configuration
+
+The final tested controller configuration is:
 
 ```text
 FollowPath.max_vel_x      = 0.22
@@ -127,42 +207,109 @@ FollowPath.max_speed_xy   = 0.22
 FollowPath.max_vel_theta  = 1.20
 ```
 
-## Recorded Final Evaluation
-
-Baseline:
+It is also stored in:
 
 ```text
-17.800 ± 0.527 s
+config/navtune_final.yaml
 ```
 
-NavTune:
+---
+
+## Reproduce the Final Comparison
+
+### Baseline
+
+```bash
+ros2 param set /controller_server FollowPath.max_vel_x 0.22
+ros2 param set /controller_server FollowPath.max_speed_xy 0.22
+ros2 param set /controller_server FollowPath.max_vel_theta 1.0
+```
+
+Run the same four-scenario benchmark three times using distinct `NAVTUNE_RUN_LABEL` values.
+
+### Candidate
+
+```bash
+ros2 param set /controller_server FollowPath.max_vel_x 0.22
+ros2 param set /controller_server FollowPath.max_speed_xy 0.22
+ros2 param set /controller_server FollowPath.max_vel_theta 1.20
+```
+
+Run the identical four-scenario benchmark three times.
+
+The recorded repeated-evaluation directories in this repository use:
 
 ```text
-17.433 ± 0.977 s
+corrected_baseline_1
+corrected_baseline_2
+corrected_baseline_3
+
+corrected_candidate_1
+corrected_candidate_2
+corrected_candidate_3
 ```
 
-Observed average navigation-time reduction:
+Calculate the recorded comparison:
+
+```bash
+cd $HOME/navtune_ws/src/navtune
+python3 evaluation/corrected_validation.py
+```
+
+Recorded result:
 
 ```text
-2.06%
+Baseline:  17.800 ± 0.527 s
+Candidate: 17.433 ± 0.977 s
+Improvement: 2.06%
+Success all runs: True
+Recoveries: 0
+Candidate max final error: 0.242 m
+Hard constraints passed: True
 ```
 
-Evaluation contained:
+Exact simulation timing can vary between hosts and runs.
 
-- 3 complete repetitions per configuration
-- 4 scenarios per repetition
-- 12 scenario executions per configuration
-- 100% navigation success
-- 0 recoveries
+---
 
-Final position error is reported as a quality metric using the settled AMCL pose.
+## Nav2 Goal-Checker Reference
 
-The deployed Nav2 goal checker uses:
+The evaluation correction was based on the running controller configuration:
+
+```bash
+ros2 param get /controller_server goal_checker_plugins
+ros2 param get /controller_server general_goal_checker.plugin
+ros2 param get /controller_server general_goal_checker.xy_goal_tolerance
+ros2 param get /controller_server general_goal_checker.yaw_goal_tolerance
+ros2 param get /controller_server general_goal_checker.stateful
+```
+
+Recorded values:
 
 ```text
-general_goal_checker.xy_goal_tolerance = 0.25
-general_goal_checker.yaw_goal_tolerance = 0.25
-general_goal_checker.stateful = True
+goal_checker_plugins:
+['general_goal_checker']
+
+plugin:
+nav2_controller::SimpleGoalChecker
+
+xy_goal_tolerance:
+0.25
+
+yaw_goal_tolerance:
+0.25
+
+stateful:
+True
 ```
 
-Exact simulation timings may vary. Re-run the benchmark rather than expecting identical timing values.
+---
+
+## Result Artifacts
+
+- `results/` — individual benchmark outputs
+- `trajectories/` — Tuning Agent proposals, ROS tool traces, and Verification Agent feedback
+- `evaluation/corrected_validation.json` — final repeated comparison
+- `evaluation/final_decision.json` — selected final configuration
+- `evaluation/final_comparison.png` — result visualization
+- `docs/EXPERIMENT_LOG.md` — complete engineering experiment history

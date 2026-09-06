@@ -2,33 +2,48 @@
 
 **Agentic closed-loop tuning for ROS 2 Nav2**
 
-NavTune is an agentic workflow that proposes, executes, evaluates, and critiques navigation-controller parameter changes against a reproducible ROS 2 + Gazebo benchmark.
+NavTune is a ROS 2 navigation-tuning workflow that combines LLM-based experiment selection with bounded ROS parameter execution, deterministic benchmarking, verification, and repeated validation.
 
-Rather than asking an LLM to directly modify robot configuration, NavTune separates reasoning from execution:
+The goal is to replace manual controller tuning—change a parameter, rerun the robot, inspect the result, guess again—with an auditable experimental loop driven by measured evidence.
 
-1. **Tuning Agent** analyzes benchmark history and proposes one bounded parameter change.
-2. **Controlled ROS Tool** validates the proposal against an allowed search space and applies it to Nav2.
-3. **Benchmark Runner** executes fixed navigation scenarios in Gazebo and records deterministic metrics.
-4. **Deterministic Verifier** evaluates objective and hard constraints.
-5. **Verification/Critic Agent** interprets the measured evidence and feeds engineering lessons back into future tuning.
-6. **Repeated Validation** prevents noisy one-off improvements from being accepted as final configurations.
+![NavTune final repeated evaluation](evaluation/final_comparison.png)
+
+## Key Result
+
+After correcting the evaluation protocol and repeating the same four-scenario benchmark across three runs per configuration:
+
+| Configuration | Mean navigation time |
+|---|---:|
+| Baseline | `17.800 ± 0.527 s` |
+| NavTune | `17.433 ± 0.977 s` |
+
+**Observed average navigation-time reduction: 2.06%**
+
+The selected configuration preserved:
+
+- 100% navigation success
+- zero recoveries
+- maximum measured final position error of `0.242 m`
+- the deployed Nav2 goal-checker reference of `0.250 m`
+
+The 2.06% result is reported as an observed repeated-evaluation improvement, not as a claim of statistical significance.
 
 ---
 
 ## Problem
 
-Navigation tuning is often manual and iterative:
+Nav2 tuning is commonly a manual and iterative process:
 
-- change a controller parameter,
-- launch the robot,
-- run several goals,
-- inspect the behavior,
-- guess the next value,
-- repeat.
+1. change a controller parameter,
+2. launch or reset the robot,
+3. execute navigation goals,
+4. inspect the behavior,
+5. decide what to change next,
+6. repeat.
 
-This is time-consuming and makes it easy to optimize from anecdotal observations rather than reproducible evidence.
+This makes it easy to overfit to a single run or make decisions from qualitative impressions instead of reproducible evidence.
 
-NavTune turns that process into a bounded, auditable agent workflow.
+NavTune turns that workflow into a measured loop with fixed scenarios, bounded actions, machine-readable results, and explicit acceptance criteria.
 
 ---
 
@@ -36,16 +51,18 @@ NavTune turns that process into a bounded, auditable agent workflow.
 
 Test environment:
 
+- Ubuntu
 - ROS 2 Humble
 - Nav2
 - TurtleBot3 Burger
-- Gazebo Classic
+- Gazebo Classic 11
 - AMCL
 - DWB local planner
+- Python 3.10
 - Groq Responses API
 - `openai/gpt-oss-20b`
 
-The benchmark contains four fixed navigation scenarios covering reverse navigation, longer turns, and cross-map travel.
+The benchmark contains four fixed navigation scenarios covering point-to-point travel, reverse navigation, longer turning routes, and cross-map travel.
 
 ---
 
@@ -59,8 +76,8 @@ The benchmark contains four fixed navigation scenarios covering reverse navigati
                               ▼
                     ┌────────────────────┐
                     │   Tuning Agent     │
-                    │  hypothesis +      │
-                    │  parameter proposal│
+                    │ hypothesis +       │
+                    │ parameter proposal │
                     └─────────┬──────────┘
                               │
                               ▼
@@ -96,7 +113,55 @@ The benchmark contains four fixed navigation scenarios covering reverse navigati
                               └──────► memory
 ```
 
-The LLM never has unrestricted shell or ROS access. It selects only from predefined parameters and bounded ranges.
+A separate repeated-validation gate is used before promoting a candidate to the final configuration.
+
+The LLM does not receive unrestricted shell or ROS access. It selects only from predefined optimization dimensions and bounded parameter ranges.
+
+---
+
+## Agent Design
+
+### Tuning Agent
+
+Inputs:
+
+- baseline metrics
+- experiment history
+- current accepted configuration
+- bounded optimization space
+- Verification Agent feedback
+
+Outputs:
+
+- engineering hypothesis
+- one proposed parameter change
+- expected effect
+- reasoning
+- measured evidence used
+
+### Verification / Critic Agent
+
+Inputs:
+
+- recorded ROS tool trace
+- measured benchmark results
+- deterministic verification result
+
+Outputs:
+
+- what improved
+- what regressed
+- interpretation
+- engineering lesson
+- recommended next direction
+
+The Verification Agent cannot override deterministic measurements or hard-constraint decisions.
+
+### Controlled ROS Tool
+
+The agent proposal is mapped onto a small allow-list of ROS parameters. The tool validates the requested value against predefined bounds before applying it to `/controller_server`.
+
+This prevents the model from executing arbitrary shell commands or changing arbitrary robot parameters.
 
 ---
 
@@ -110,131 +175,105 @@ Minimize:
 
 ### Hard constraints
 
-- 100% `NavigateToPose` success
-- zero recoveries
+- `NavigateToPose` success rate must remain 100%
+- total recoveries must remain zero
 
 ### Quality metric
 
-Final position error is reported using the settled AMCL pose.
+Final position error is reported from the settled AMCL pose.
 
-The deployed Nav2 configuration uses:
+The deployed Nav2 goal checker is:
 
-- `general_goal_checker`
-- `nav2_controller::SimpleGoalChecker`
-- XY goal tolerance: `0.25 m`
-- yaw goal tolerance: `0.25 rad`
-- stateful: `true`
+```text
+general_goal_checker
+nav2_controller::SimpleGoalChecker
+xy_goal_tolerance  = 0.25 m
+yaw_goal_tolerance = 0.25 rad
+stateful           = true
+```
 
 ---
 
 ## Parameter Search Space
 
-NavTune currently exposes two safe optimization dimensions:
-
-| Parameter | Baseline | Allowed range |
+| Optimization dimension | Baseline | Allowed range |
 |---|---:|---:|
-| Linear speed cap | 0.22 m/s | 0.15–0.40 |
-| Maximum angular velocity | 1.00 rad/s | 0.60–1.50 |
+| Linear speed cap | `0.22 m/s` | `0.15–0.40 m/s` |
+| Maximum angular velocity | `1.00 rad/s` | `0.60–1.50 rad/s` |
 
-The linear-speed dimension maps to both:
+The linear speed dimension maps to:
 
 - `FollowPath.max_vel_x`
 - `FollowPath.max_speed_xy`
 
-The angular-speed dimension maps to:
+The angular speed dimension maps to:
 
 - `FollowPath.max_vel_theta`
 
 ---
 
-## Experiment History
+## Experiment Summary
 
-### Experiment 001
+### Experiment 001 — Linear speed `0.22 → 0.28`
 
-`linear_speed_cap: 0.22 → 0.28`
+- mean navigation time: `18.325 s`
+- apparent improvement: `1.48%`
+- success: 100%
+- recoveries: 0
+- endpoint behavior became less reliable under the original evaluation rule
 
-Result:
+**Decision:** rejected.
 
-- mean time: 18.325 s
-- initially rejected because of the original position-error evaluation rule
+### Experiment 002 — Angular velocity `1.00 → 1.20`
 
-Learning:
+- mean navigation time: `17.575 s`
+- apparent improvement: `5.51%`
+- success: 100%
+- recoveries: 0
+- initially rejected because the original evaluator used a `0.150 m` position-error threshold
 
-Higher translational speed produced only a small single-run gain and increased endpoint variation.
+This configuration was later revisited after the evaluator was corrected.
 
-### Experiment 002
+### Experiment 003 — Angular velocity `1.00 → 1.10`
 
-`max_vel_theta: 1.00 → 1.20`
-
-Initial result:
-
-- mean time: 17.575 s
-- apparent improvement: 5.51%
-
-It was initially rejected because final error was 0.153 m against an evaluator threshold of 0.150 m.
-
-Later benchmark validation showed that this evaluator threshold did not match the actual Nav2 goal checker.
-
-### Experiment 003
-
-`max_vel_theta: 1.00 → 1.10`
-
-Result:
-
-- mean time: 19.050 s
+- mean navigation time: `19.050 s`
 - slower than baseline
 
-Decision: reject.
+**Decision:** rejected.
 
-### Experiment 004 — AI selected
+### Experiment 004 — AI-selected angular velocity `1.00 → 1.15`
 
-The Tuning Agent analyzed previous evidence and proposed:
-
-`max_vel_theta: 1.00 → 1.15`
-
-Result:
-
-- mean time: 18.600 s
+- mean navigation time: `18.600 s`
 - no improvement
+- hard constraints passed
 
-Decision: reject.
+**Decision:** rejected.
 
-### Experiment 005 — AI selected
+### Experiment 005 — AI-selected linear speed `0.22 → 0.24`
 
-Following Verification Agent feedback, the Tuning Agent proposed:
+A single run appeared slightly better:
 
-`linear_speed_cap: 0.22 → 0.24`
+- baseline: `18.600 s`
+- candidate: `18.500 s`
+- apparent improvement: `0.54%`
 
-Single-run result:
+Repeated validation showed:
 
-- baseline: 18.600 s
-- candidate: 18.500 s
-- apparent gain: 0.54%
+- baseline: `17.892 ± 1.047 s`
+- candidate: `18.100 ± 1.408 s`
+- relative change: `-1.16%`
 
-The deterministic checker provisionally accepted the candidate.
+**Decision:** rejected after repeated validation.
 
-However, repeated validation showed:
-
-- baseline: 17.892 ± 1.047 s
-- candidate: 18.100 ± 1.408 s
-- relative change: -1.16%
-- candidate maximum final error: 0.260 m
-
-The apparent improvement was therefore rejected as simulation variability.
-
-This introduced a new NavTune rule:
-
-> A single experiment can produce only a provisional improvement. Final acceptance requires repeated validation.
+This led to an important workflow change: a single run can identify a candidate, but repeated evaluation is required before a configuration is promoted.
 
 ---
 
 ## Evaluator Correction
 
-Repeated baseline testing exposed a problem in the original evaluation design.
+Repeated baseline testing exposed a mismatch between the initial evaluator and the deployed navigation stack.
 
-The benchmark initially used a manually chosen `0.150 m` final-position-error hard threshold.
-
-But the deployed ROS 2 system was configured with:
+The benchmark originally treated `0.150 m` final position error as a hard requirement. However, the running Nav2 system used:
 
 ```text
 general_goal_checker.xy_goal_tolerance = 0.25
@@ -242,25 +281,25 @@ general_goal_checker.yaw_goal_tolerance = 0.25
 general_goal_checker.stateful = True
 ```
 
-The baseline itself frequently exceeded the artificial 0.150 m threshold while Nav2 correctly reported successful navigation.
+The baseline itself could exceed the artificial `0.150 m` threshold while Nav2 correctly reported successful navigation.
 
-NavTune therefore changed the evaluator rather than changing the data:
+The evaluation protocol was corrected so that:
 
-- navigation success remains a hard requirement,
-- zero recoveries remains a hard requirement,
-- position error is reported as a quality metric,
-- actual Nav2 configuration is recorded as the system reference,
-- final position is measured from the settled AMCL pose.
+- navigation success is a hard constraint,
+- zero recoveries is a hard constraint,
+- final position error is reported as a quality metric,
+- the running Nav2 goal-checker configuration is recorded as the system reference,
+- final position is measured from the settled AMCL pose rather than the last action-feedback sample.
 
-This was one of the most important engineering iterations in the project.
+This correction made the evaluation criteria consistent with the actual system being tuned.
 
 ---
 
-# Final Result
+## Final Configuration
 
-The strongest configuration was re-evaluated after correcting the benchmark.
+The strongest earlier configuration was re-evaluated under the corrected protocol.
 
-## Baseline
+### Baseline
 
 ```text
 FollowPath.max_vel_x      = 0.22 m/s
@@ -268,11 +307,11 @@ FollowPath.max_speed_xy   = 0.22 m/s
 FollowPath.max_vel_theta  = 1.00 rad/s
 ```
 
-Repeated evaluation:
+Repeated result:
 
 `17.800 ± 0.527 s`
 
-## NavTune
+### NavTune
 
 ```text
 FollowPath.max_vel_x      = 0.22 m/s
@@ -280,93 +319,41 @@ FollowPath.max_speed_xy   = 0.22 m/s
 FollowPath.max_vel_theta  = 1.20 rad/s
 ```
 
-Repeated evaluation:
+Repeated result:
 
 `17.433 ± 0.977 s`
 
-### Observed result
+Evaluation size:
 
-**2.06% lower average navigation time**
-
-while preserving:
-
-- 100% navigation success
-- zero recoveries
-- maximum measured final position error: 0.242 m
-- configured Nav2 XY goal-tolerance reference: 0.250 m
-
-Each configuration was tested over:
-
-- 3 complete benchmark repetitions
+- 3 complete benchmark repetitions per configuration
 - 4 scenarios per repetition
 - 12 scenario executions per configuration
 
-The 2.06% value is reported as the observed average result, not as a claim of statistical significance.
+Final configuration file:
 
----
-
-## Why Agents?
-
-NavTune uses agents only for tasks that benefit from contextual reasoning.
-
-### Tuning Agent
-
-Inputs:
-
-- baseline
-- experiment history
-- accepted configuration
-- allowed parameter space
-- Verification Agent feedback
-
-Outputs:
-
-- hypothesis
-- one proposed parameter change
-- reasoning
-- expected effect
-- evidence used
-
-### Verification/Critic Agent
-
-Inputs:
-
-- actual ROS tool trace
-- measured benchmark results
-- deterministic decision
-
-Outputs:
-
-- interpretation
-- regressions
-- lessons
-- recommended next direction
-
-The Verification Agent cannot override deterministic measurements or hard-constraint decisions.
+`config/navtune_final.yaml`
 
 ---
 
 ## Agent Reliability Lessons
 
-During development, the Verification Agent incorrectly inferred that a ROS parameter had not been applied because the resulting performance was unchanged.
+Two model-side errors shaped the final architecture.
 
-The workflow was corrected to provide the actual ROS tool-execution trace as authoritative evidence.
+First, the Verification Agent inferred that a ROS parameter had not been applied because the measured performance was unchanged. The workflow was corrected to provide the actual ROS tool-execution trace as authoritative evidence.
 
-Later, the Verification Agent also attempted to contradict a deterministic KEEP decision.
+Later, the Verification Agent attempted to contradict a deterministic KEEP decision. The architecture was changed so that:
 
-The architecture was changed again:
+> **Deterministic code owns KEEP/REJECT; the LLM only interprets the evidence.**
 
-**deterministic code owns KEEP/REJECT; the LLM only interprets the evidence.**
-
-These failures became improvements to the agent architecture rather than hidden errors.
+These failures are preserved because they explain why the current agent/tool boundary exists.
 
 ---
 
-## Hot Take
+## Key Engineering Insight
 
 > **A robot-tuning agent is only as intelligent as its evaluator. If the evaluator is wrong, stronger reasoning simply optimizes the wrong thing more efficiently.**
 
-NavTune found that improving the evaluation loop was ultimately more important than exploring more parameter values.
+For NavTune, improving the evaluation loop was more important than exploring additional parameter values.
 
 ---
 
@@ -397,6 +384,9 @@ navtune/
 ├── trajectories/
 ├── evaluation/
 ├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── EXPERIMENT_LOG.md
+│   └── REPRODUCIBILITY.md
 └── README.md
 ```
 
@@ -404,52 +394,32 @@ navtune/
 
 ## Reproduce
 
-See:
-
-`docs/REPRODUCIBILITY.md`
-
-for complete setup and benchmark instructions.
+See [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md) for setup, benchmark, agent, and evaluation commands.
 
 ---
 
-## Evidence
+## Experiment Log
 
-Representative agent traces are stored in:
-
-```text
-trajectories/
-```
-
-including:
-
-- Tuning Agent proposals
-- controlled ROS tool traces
-- Verification Agent feedback
-
-Measured benchmark outputs are stored in:
-
-```text
-results/
-```
-
-and final repeated evaluation is stored in:
-
-```text
-evaluation/corrected_validation.json
-evaluation/final_decision.json
-```
+The complete experiment history, including rejected candidates and evaluator changes, is documented in [`docs/EXPERIMENT_LOG.md`](docs/EXPERIMENT_LOG.md).
 
 ---
 
-## Final Configuration
+## Evidence and Artifacts
 
-`config/navtune_final.yaml`
+Agent traces:
 
-Selected change:
+`trajectories/`
 
-```yaml
-FollowPath:
-  max_vel_theta: 1.2
-```
+Measured benchmark outputs:
 
-All other tested controller parameters remain at baseline values.
+`results/`
+
+Final repeated evaluation:
+
+- `evaluation/corrected_validation.json`
+- `evaluation/final_decision.json`
+- `evaluation/final_comparison.png`
+
+Architecture details:
+
+`docs/ARCHITECTURE.md`
